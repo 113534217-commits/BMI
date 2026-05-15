@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雲端版 BMI 健康管理系統</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --text-light: #64748b;
+            --underweight: #3b82f6;
+            --normal: #10b981;
+            --overweight: #f59e0b;
+            --obese: #ef4444;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 900px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .app-container { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card);
+            padding: 1.5rem;
+            border-radius: 1.25rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .auth-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            border-radius: 1.25rem;
+            flex-direction: column;
+        }
+
+        h2 { margin-top: 0; font-size: 1.25rem; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+
+        .input-group { margin-bottom: 1rem; }
+        label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-light); }
+        input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 0.75rem;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+
+        button {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.8rem;
+            border-radius: 0.75rem;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+        button:hover { background: var(--primary-hover); }
+        button.google-btn { background: #db4437; margin-bottom: 10px; }
+        button.logout-btn { background: #94a3b8; font-size: 0.75rem; width: auto; padding: 4px 10px; }
+
+        .user-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; font-size: 0.8rem; color: var(--text-light); }
+
+        .result-display { text-align: center; display: none; animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .bmi-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: 8px solid #eee;
+            margin: 1rem auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: border-color 0.5s;
+        }
+        .bmi-value { font-size: 2rem; font-weight: 800; }
+
+        .history-list { list-style: none; padding: 0; max-height: 400px; overflow-y: auto; }
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.9rem;
+        }
+        .delete-btn { background: #fee2e2; color: #ef4444; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="card" id="mainCard">
+        <div id="authOverlay" class="auth-overlay">
+            <p>請登入以開始追蹤健康數據</p>
+            <button class="google-btn" id="loginBtn"> 使用 Google 登入</button>
+        </div>
+
+        <div class="user-info">
+            <span id="userName">未登入</span>
+            <button class="logout-btn" id="logoutBtn">登出</button>
+        </div>
+
+        <h2>📏 BMI 計算</h2>
+        <div class="input-group">
+            <label>身高 (cm)</label>
+            <input type="number" id="height" placeholder="例如: 175">
+        </div>
+        <div class="input-group">
+            <label>體重 (kg)</label>
+            <input type="number" id="weight" placeholder="例如: 70">
+        </div>
+        <button id="calculateBtn">立即計算並儲存</button>
+
+        <div id="resultArea" class="result-display">
+            <div class="bmi-circle" id="bmiCircle">
+                <span class="bmi-value" id="bmiValue">--</span>
+            </div>
+            <div id="statusText" style="font-weight: 700;">--</div>
+            <p id="tipText" style="font-size: 0.8rem; color: #64748b;"></p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>📜 雲端歷史紀錄</h2>
+        <ul id="historyList" class="history-list">
+            <li style="text-align: center; color: #94a3b8; padding: 20px;">載入中...</li>
+        </ul>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, query, onSnapshot, deleteDoc, doc, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Firebase 配置
+    const firebaseConfig = {
+        apiKey: "AIzaSyCBoeTLI9EbuVnvDPX2YjenGCPOFewqZho",
+        authDomain: "bmi1-a8489.firebaseapp.com",
+        projectId: "bmi1-a8489",
+        storageBucket: "bmi1-a8489.firebasestorage.app",
+        messagingSenderId: "419372631316",
+        appId: "1:419372631316:web:877536a5740b7e5e2b6e01"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+    const appId = "bmi1-a8489"; // 使用 projectId 作為 appId
+
+    let currentUser = null;
+    let unsubscribeHistory = null;
+
+    // UI 元素
+    const authOverlay = document.getElementById('authOverlay');
+    const userNameEl = document.getElementById('userName');
+    const historyListEl = document.getElementById('historyList');
+    const resultArea = document.getElementById('resultArea');
+
+    // 監聽登入狀態
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            currentUser = user;
+            authOverlay.style.display = 'none';
+            userNameEl.textContent = `Hi, ${user.displayName}`;
+            bindHistory(user.uid);
+        } else {
+            currentUser = null;
+            authOverlay.style.display = 'flex';
+            userNameEl.textContent = '未登入';
+            historyListEl.innerHTML = '<li style="text-align: center; color: #94a3b8; padding: 20px;">請先登入</li>';
+            if (unsubscribeHistory) unsubscribeHistory();
+        }
+    });
+
+    // 登入/登出事件
+    document.getElementById('loginBtn').addEventListener('click', () => signInWithPopup(auth, provider));
+    document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+
+    // 計算與儲存
+    document.getElementById('calculateBtn').addEventListener('click', async () => {
+        if (!currentUser) return;
+        
+        const h = parseFloat(document.getElementById('height').value);
+        const w = parseFloat(document.getElementById('weight').value);
+
+        if (!h || !w || h <= 0 || w <= 0) return alert('請輸入有效數值');
+
+        const bmi = (w / ((h / 100) ** 2)).toFixed(1);
+        updateResultUI(bmi);
+
+        // 儲存到 Firestore (符合 RULE 1 規則)
+        try {
+            await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'bmi_records'), {
+                bmi: parseFloat(bmi),
+                height: h,
+                weight: w,
+                timestamp: Date.now(),
+                dateLabel: new Date().toLocaleString()
+            });
+        } catch (e) {
+            console.error("儲存失敗", e);
+        }
+    });
+
+    // 綁定 Firestore 實時監聽 (符合 RULE 2 規則: 簡易查詢)
+    function bindHistory(uid) {
+        const q = collection(db, 'artifacts', appId, 'users', uid, 'bmi_records');
+        
+        unsubscribeHistory = onSnapshot(q, (snapshot) => {
+            let records = [];
+            snapshot.forEach(doc => records.push({ id: doc.id, ...doc.data() }));
+            
+            // 在前端進行排序，避免需要建立複合索引 (符合 RULE 2)
+            records.sort((a, b) => b.timestamp - a.timestamp);
+            
+            renderHistory(records);
+        }, (error) => {
+            console.error("監聽失敗", error);
+        });
+    }
+
+    function renderHistory(records) {
+        if (records.length === 0) {
+            historyListEl.innerHTML = '<li style="text-align: center; color: #94a3b8; padding: 20px;">尚無紀錄</li>';
+            return;
+        }
+        historyListEl.innerHTML = records.map(r => `
+            <li class="history-item">
+                <div>
+                    <strong style="color:var(--primary)">BMI: ${r.bmi}</strong><br>
+                    <small style="color:var(--text-light)">${r.dateLabel} (${r.height}/${r.weight})</small>
+                </div>
+                <button class="delete-btn" onclick="deleteItem('${r.id}')">刪除</button>
+            </li>
+        `).join('');
+    }
+
+    // 刪除功能
+    window.deleteItem = async (id) => {
+        if (!currentUser) return;
+        if (!confirm('確定刪除此紀錄？')) return;
+        await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'bmi_records', id));
+    };
+
+    function updateResultUI(bmi) {
+        resultArea.style.display = 'block';
+        document.getElementById('bmiValue').textContent = bmi;
+        let status = "", color = "";
+        if (bmi < 18.5) { status = "過輕"; color = "#3b82f6"; }
+        else if (bmi < 24) { status = "正常"; color = "#10b981"; }
+        else if (bmi < 27) { status = "過重"; color = "#f59e0b"; }
+        else { status = "肥胖"; color = "#ef4444"; }
+        
+        const st = document.getElementById('statusText');
+        st.textContent = status;
+        st.style.color = color;
+        document.getElementById('bmiCircle').style.borderColor = color;
+    }
+</script>
+
+</body>
+</html>
